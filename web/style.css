@@ -48,5 +48,5 @@
   .paperclip-video-card video.portrait,.video-link-stage.portrait { width:min(100%,36.5625svh,232px); }
 }
 @media (max-width:900px) {
-  .tabs button { min-height:44px; }
+  .tabs button,.search input { min-height:44px; }
 }
