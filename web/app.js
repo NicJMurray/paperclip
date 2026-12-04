@@ -1,3 +1,4 @@
+import { displayTitle, displaySummary } from './card-text.js';
 import { createVideoFeed } from './video-feed.js';
 
 const state = { items: [], categories: [], category: 'all', tag: '', query: '', cursor: null, busy: false, failed: false, serial: 0 };
@@ -183,6 +184,7 @@ function directVideoCard(item, original, media) {
   const stage = element('div', 'video-stage');
   const video = element('video', media.portrait ? 'portrait' : '');
   const poster = videoPoster(media.poster);
+  video.classList.add('video-inactive');
   const play = element('button', 'video-start', '▶');
   play.type = 'button';
   play.setAttribute('aria-label', title ? 'Play ' + title : 'Play video');
@@ -190,7 +192,9 @@ function directVideoCard(item, original, media) {
     scrollingVideos.play(video);
     video.focus();
   });
+  video.addEventListener('loadeddata', () => video.classList.remove('video-inactive'));
   video.addEventListener('playing', () => {
+    video.classList.remove('video-inactive');
     play.hidden = true;
     if (poster) poster.hidden = true;
   });
@@ -290,6 +294,7 @@ function directVideoCard(item, original, media) {
     video.preload = 'none';
     video.load();
     video.controls = false;
+    video.classList.add('video-inactive');
     play.hidden = false;
     if (poster) poster.hidden = false;
   }
@@ -298,7 +303,7 @@ function directVideoCard(item, original, media) {
   stage.append(video);
   if (poster) stage.append(poster);
   stage.append(play);
-  card.append(heading, stage);
+  card.append(heading, stage, sourceLink(original, 'Watch on Substack', 'video-original'));
   scrollingVideos.track(video, sound, {prepare, release, warm: direct ? warm : undefined});
   return card;
 }
@@ -331,6 +336,8 @@ function card(item) {
     const media = item.media?.find(attachment => attachment.type === 'video');
     return media ? directVideoCard(item, url, media) : linkedVideoCard(item, url);
   }
+  const titleText = displayTitle(item, url);
+  const summaryText = displaySummary(item, url, titleText);
   const article = element('article',url ? 'card card--link' : 'card');
   if (item.source) article.classList.add('card--source');
   const attachments = item.source && url && Array.isArray(item.media) ? item.media : [];
@@ -339,9 +346,9 @@ function card(item) {
   if (item.kind === 'image') {
     const mediaURL = `/media/${encodeURIComponent(item.id)}`;
     const link = element('a','image-link'); link.href = url ? url.href : mediaURL; link.target = '_blank'; link.rel = 'noopener noreferrer';
-    if (url) link.setAttribute('aria-label',item.title || url.hostname);
+    if (url) link.setAttribute('aria-label',titleText);
     const img = element('img'); img.src = mediaURL; img.alt = url ? '' : item.title || 'Saved image'; img.loading = 'lazy'; img.decoding = 'async'; link.append(img);
-    if (url) thumbnail = link; else article.append(link);
+    if (url) { img.addEventListener('error', () => link.remove(), {once:true}); thumbnail = link; } else article.append(link);
   }
   if (!showMedia && attachments.some(media => media.type === 'image')) {
     const image = attachments.find(media => media.type === 'image');
@@ -352,11 +359,11 @@ function card(item) {
   if (thumbnail) head.append(thumbnail);
   if (url) head.append(element('span','arrow','↗'));
   const h2 = element('h2');
-  if (url) h2.append(sourceLink(url, item.title || url.hostname));
-  else h2.textContent = item.title || 'A small discovery';
+  if (url) h2.append(sourceLink(url, titleText));
+  else h2.textContent = titleText;
   content.append(head);
   if (!item.source || item.title) content.append(h2);
-  if (item.summary) content.append(element('p','',item.summary));
+  if (summaryText) content.append(element('p','',summaryText));
   if (item.file_url) {
     const link = element('a', 'file-download', item.title === item.file_name ? 'Download' : `Download ${item.file_name}`);
     link.href = `/files/${encodeURIComponent(item.id)}`;
